@@ -35,7 +35,7 @@ def poly(im, pts, col, outline=None):
 def clipped(im, box, fn):
     t = im.copy(); fn(t); im.paste(t.crop(box), box[:2])
 
-def active(h="10:28", hr=72, alt=184, bb=64, sec=20, wind=240, bat=78, msg=True):
+def active(h="10:28", hr=72, alt=184, bb=64, sec=20, wind=240, hdg=274, bat=78, msg=True):
     im = Image.new("RGB", (454, 454)); W = "white"
     hor = int(REF + (bb - 50) * PX)
     disc = lambda col: (lambda t: ImageDraw.Draw(t).ellipse((C-RIN, C-RIN, C+RIN, C+RIN), fill=col))
@@ -78,19 +78,21 @@ def active(h="10:28", hr=72, alt=184, bb=64, sec=20, wind=240, bat=78, msg=True)
     text(im, HX+TW//2, 207, "label", CYAN, "BPM"); text(im, AX+TW//2, 207, "label", CYAN, "1013")
     pt = lambda q, a: (C + q*math.sin(math.radians(a)), C - q*math.cos(math.radians(a)))
     for a in range(0, 360, 5):
-        x0, y0 = pt(225, a); x1, y1 = pt(225 - (9 if a % 30 == 0 else 12 if a % 10 == 0 else 7), a)
+        t = a; a -= hdg; x0, y0 = pt(225, a); x1, y1 = pt(225 - (9 if t % 30 == 0 else 12 if t % 10 == 0 else 7), a)
         nx, ny = math.cos(math.radians(a)), math.sin(math.radians(a))
         poly(im, [(x0-nx, y0-ny), (x0+nx, y0+ny), (x1+nx, y1+ny), (x1-nx, y1-ny)], W)
-    for i, s in enumerate("N 3 6 E 12 15 S 21 24 W 30 33".split()): text(im, *pt(201, i*30), "value", W, s)
-    for a, col, hf in ((wind, CYAN, 9), (sec*6, MAG, 7)):
+    for i, s in enumerate("N 3 6 E 12 15 S 21 24 W 30 33".split()): text(im, *pt(201, i*30-hdg), "value", W, s)
+    for a, col, hf in ((wind-hdg, CYAN, 9), (sec*6, MAG, 7)):
         x, y = pt(226, a); cx, sy = hf*math.cos(math.radians(a)), hf*math.sin(math.radians(a))
         poly(im, [pt(209, a), (x-cx, y-sy), (x+cx, y+sy)], col)
-    text(im, C, 70, "value", W, "WED 23 DEC"); text(im, C, 270, "time", W, h)
+    p = [(C, 13), (C+7, 19), (C+31, 19), (C+31, 47), (C-31, 47), (C-31, 19), (C-7, 19)]
+    poly(im, p, "black"); poly(im, p, W, True); text(im, C, 33, "value", W, f"{hdg:03d}°")
+    text(im, C, 72, "value", W, "WED 23 DEC"); text(im, C, 270, "time", W, h)
     d = ImageDraw.Draw(im)
     for l in ((C-150, 322, C+150, 322), (C-135, 351, C+135, 351), (C, 322, C, 380), (C-105, 380, C+105, 380)): d.line(l, fill="#606060")
     fl = [(82, 217, 337, "OAT", "-4°", W), (237, 372, 337, "UTC", "07:28", W), (104, 217, 366, "STP", "12432", GRN),
-          (237, 350, 366, "BAT", f"{bat}%", GRN), (206, 304, 394, "SS", "15:58", MAG) if msg else (178, 276, 394, "SS", "15:58", MAG)]
-    if msg: text(im, 150, 394, "label", YEL, "MSG", "l")
+          (237, 350, 366, "BAT", f"{bat}%", GRN), (208, 300, 394, "SS", "15:58", MAG) if msg else (178, 276, 394, "SS", "15:58", MAG)]
+    if msg: text(im, 162, 394, "label", YEL, "MSG", "l")
     for l, rr, y, a, b, c in fl: text(im, l, y, "label", GRAY, a, "l"); text(im, rr, y, "value", c, b, "r")
     return im
 

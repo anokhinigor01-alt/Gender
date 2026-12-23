@@ -80,7 +80,7 @@ class PfdView extends WatchUi.WatchFace {
         drawHrTape(dc);
         drawAltTape(dc);
         drawRose(dc, clock.sec);
-        text(dc, C, 70, _value, Graphics.COLOR_WHITE, dateString(), Graphics.TEXT_JUSTIFY_CENTER);
+        text(dc, C, 72, _value, Graphics.COLOR_WHITE, dateString(), Graphics.TEXT_JUSTIFY_CENTER);
         text(dc, C, 270, _time, Graphics.COLOR_WHITE, timeString(clock), Graphics.TEXT_JUSTIFY_CENTER);
         drawFields(dc);
     }
@@ -235,28 +235,36 @@ class PfdView extends WatchUi.WatchFace {
         }
     }
 
-    // Compass card. The labels sit on the hour positions, the magenta marker counts seconds,
-    // the cyan bug shows where the wind blows from.
+    // Compass card, turned so that the current heading is on top (north up when unknown).
+    // The cyan wind bug turns with it, the magenta seconds marker does not.
     private function drawRose(dc as Dc, sec as Number) as Void {
+        var heading = _data.heading;
+        var hdg = heading == null ? 0 : heading;
         dc.setPenWidth(2);
         dc.setColor(Graphics.COLOR_WHITE, Graphics.COLOR_TRANSPARENT);
         for (var deg = 0; deg < 360; deg += 5) {
             var len = deg % 30 == 0 ? 9 : (deg % 10 == 0 ? 12 : 7);
-            var a = Math.toRadians(deg);
+            var a = Math.toRadians(deg - hdg);
             var s = Math.sin(a);
             var c = Math.cos(a);
             dc.drawLine(C + 225 * s, C - 225 * c, C + (225 - len) * s, C - (225 - len) * c);
         }
         for (var i = 0; i < 12; i++) {
-            var a = Math.toRadians(i * 30);
+            var a = Math.toRadians(i * 30 - hdg);
             text(dc, C + 201 * Math.sin(a), C - 201 * Math.cos(a), _value,
                  Graphics.COLOR_WHITE, ROSE[i], Graphics.TEXT_JUSTIFY_CENTER);
         }
         var wind = _data.windBearing;
         if (wind != null) {
-            marker(dc, wind, CYAN, 9);
+            marker(dc, wind - hdg, CYAN, 9);
         }
         marker(dc, sec * 6, MAGENTA, 7);
+
+        // Heading window with a lubber line
+        readout(dc, [[C, 13], [C + 7, 19], [C + 31, 19], [C + 31, 47],
+                     [C - 31, 47], [C - 31, 19], [C - 7, 19]]);
+        text(dc, C, 33, _value, Graphics.COLOR_WHITE,
+             (heading == null ? "---" : heading.format("%03d")) + "°", Graphics.TEXT_JUSTIFY_CENTER);
     }
 
     private function marker(dc as Dc, deg as Number, color as Number, half as Number) as Void {
@@ -290,8 +298,8 @@ class PfdView extends WatchUi.WatchFace {
               bat <= 10 ? RED : (bat <= 25 ? YELLOW : GREEN));
         if (_data.messages > 0) {
             // Annunciation replaces the sun line's left half
-            text(dc, 150, 394, _label, YELLOW, "MSG", Graphics.TEXT_JUSTIFY_LEFT);
-            field(dc, 206, 304, 394, _data.sunLabel, _data.sunTime, MAGENTA);
+            text(dc, 162, 394, _label, YELLOW, "MSG", Graphics.TEXT_JUSTIFY_LEFT);
+            field(dc, 208, 300, 394, _data.sunLabel, _data.sunTime, MAGENTA);
         } else {
             field(dc, 178, 276, 394, _data.sunLabel, _data.sunTime, MAGENTA);
         }

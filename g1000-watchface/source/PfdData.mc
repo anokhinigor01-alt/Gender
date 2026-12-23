@@ -11,6 +11,7 @@ import Toybox.Weather;
 
 // All values shown on the face. Any of them may be null: the view draws dashes.
 class PfdData {
+    var heading as Number?;     // degrees, 0..359
     var hr as Number?;
     var zones as Array<Number>?;
     var altitude as Number?;
@@ -35,11 +36,17 @@ class PfdData {
         messages = settings.notificationCount;
 
         var info = Activity.getActivityInfo();
+        heading = null;
         hr = null;
         altitude = null;
         pressure = null;
         if (info != null) {
             hr = info.currentHeartRate;
+            // Watch faces have no access to Toybox.Sensor, this is the only heading source.
+            var rad = info.currentHeading;
+            if (rad != null) {
+                heading = ((Math.round(Math.toDegrees(rad)).toNumber() % 360) + 360) % 360;
+            }
             var alt = info.altitude;
             if (alt != null) {
                 if (settings.elevationUnits == System.UNIT_STATUTE) {
