@@ -8,6 +8,7 @@ class PfdApp extends Application.AppBase {
     }
 
     function getInitialView() as [Views] or [Views, InputDelegates] {
-        return [new PfdView()];
+        var view = new PfdView();
+        return [view, new PfdDelegate(view)];
     }
 }

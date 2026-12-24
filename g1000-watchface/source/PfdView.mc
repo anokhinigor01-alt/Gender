@@ -1,3 +1,4 @@
+import Toybox.Complications;
 import Toybox.Graphics;
 import Toybox.Lang;
 import Toybox.Math;
@@ -80,9 +81,45 @@ class PfdView extends WatchUi.WatchFace {
         drawHrTape(dc);
         drawAltTape(dc);
         drawRose(dc, clock.sec);
-        text(dc, C, 72, _value, Graphics.COLOR_WHITE, dateString(), Graphics.TEXT_JUSTIFY_CENTER);
+        text(dc, C, 58, _value, Graphics.COLOR_WHITE, dateString(), Graphics.TEXT_JUSTIFY_CENTER);
+        text(dc, C, 80, _label, CYAN, windString(), Graphics.TEXT_JUSTIFY_CENTER);
         text(dc, C, 270, _time, Graphics.COLOR_WHITE, timeString(clock), Graphics.TEXT_JUSTIFY_CENTER);
         drawFields(dc);
+    }
+
+    // Which Garmin screen belongs to the value drawn at this point.
+    function targetAt(x as Number, y as Number) as Complications.Type? {
+        if (y < 70) {
+            return Complications.COMPLICATION_TYPE_CALENDAR_EVENTS;
+        }
+        if (y < ATT_TOP) {
+            return Complications.COMPLICATION_TYPE_CURRENT_WEATHER;
+        }
+        if (y < ATT_BOTTOM) {
+            if (x < HR_X + TAPE_W) {
+                return Complications.COMPLICATION_TYPE_HEART_RATE;
+            }
+            if (x < ALT_X) {
+                return Complications.COMPLICATION_TYPE_BODY_BATTERY;
+            }
+            return y < 185 ? Complications.COMPLICATION_TYPE_ALTITUDE
+                           : Complications.COMPLICATION_TYPE_SEA_LEVEL_PRESSURE;
+        }
+        if (y < 318) {
+            return null;    // time
+        }
+        if (y < 351) {
+            return x < C ? Complications.COMPLICATION_TYPE_CURRENT_WEATHER : null;
+        }
+        if (y < 380) {
+            return x < C ? Complications.COMPLICATION_TYPE_STEPS
+                         : Complications.COMPLICATION_TYPE_BATTERY;
+        }
+        if (_data.messages > 0 && x < 203) {
+            return Complications.COMPLICATION_TYPE_NOTIFICATION_COUNT;
+        }
+        return _data.sunLabel.equals("SR") ? Complications.COMPLICATION_TYPE_SUNRISE
+                                           : Complications.COMPLICATION_TYPE_SUNSET;
     }
 
     // Always-on: dim thin digits, moved every minute against burn-in.
@@ -235,36 +272,28 @@ class PfdView extends WatchUi.WatchFace {
         }
     }
 
-    // Compass card, turned so that the current heading is on top (north up when unknown).
-    // The cyan wind bug turns with it, the magenta seconds marker does not.
+    // Fixed north-up card: watch faces get no live compass. The magenta marker counts seconds,
+    // the cyan bug shows where the wind blows from.
     private function drawRose(dc as Dc, sec as Number) as Void {
-        var heading = _data.heading;
-        var hdg = heading == null ? 0 : heading;
         dc.setPenWidth(2);
         dc.setColor(Graphics.COLOR_WHITE, Graphics.COLOR_TRANSPARENT);
         for (var deg = 0; deg < 360; deg += 5) {
             var len = deg % 30 == 0 ? 9 : (deg % 10 == 0 ? 12 : 7);
-            var a = Math.toRadians(deg - hdg);
+            var a = Math.toRadians(deg);
             var s = Math.sin(a);
             var c = Math.cos(a);
             dc.drawLine(C + 225 * s, C - 225 * c, C + (225 - len) * s, C - (225 - len) * c);
         }
         for (var i = 0; i < 12; i++) {
-            var a = Math.toRadians(i * 30 - hdg);
+            var a = Math.toRadians(i * 30);
             text(dc, C + 201 * Math.sin(a), C - 201 * Math.cos(a), _value,
                  Graphics.COLOR_WHITE, ROSE[i], Graphics.TEXT_JUSTIFY_CENTER);
         }
         var wind = _data.windBearing;
         if (wind != null) {
-            marker(dc, wind - hdg, CYAN, 9);
+            marker(dc, wind, CYAN, 9);
         }
         marker(dc, sec * 6, MAGENTA, 7);
-
-        // Heading window with a lubber line
-        readout(dc, [[C, 13], [C + 7, 19], [C + 31, 19], [C + 31, 47],
-                     [C - 31, 47], [C - 31, 19], [C - 7, 19]]);
-        text(dc, C, 33, _value, Graphics.COLOR_WHITE,
-             (heading == null ? "---" : heading.format("%03d")) + "°", Graphics.TEXT_JUSTIFY_CENTER);
     }
 
     private function marker(dc as Dc, deg as Number, color as Number, half as Number) as Void {
@@ -323,6 +352,12 @@ class PfdView extends WatchUi.WatchFace {
             h = h % 12 == 0 ? 12 : h % 12;
         }
         return h.format("%02d") + ":" + clock.min.format("%02d");
+    }
+
+    private function windString() as String {
+        var b = _data.windBearing;
+        var s = _data.windSpeed;
+        return "WIND " + (b == null ? "---" : b.format("%03d")) + "°/" + (s == null ? "--" : s.toString());
     }
 
     private function dateString() as String {

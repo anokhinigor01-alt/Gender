@@ -35,7 +35,7 @@ def poly(im, pts, col, outline=None):
 def clipped(im, box, fn):
     t = im.copy(); fn(t); im.paste(t.crop(box), box[:2])
 
-def active(h="10:28", hr=72, alt=184, bb=64, sec=20, wind=240, hdg=274, bat=78, msg=True):
+def active(h="10:28", hr=72, alt=184, bb=64, sec=20, wind=240, hdg=0, bat=78, msg=True):
     im = Image.new("RGB", (454, 454)); W = "white"
     hor = int(REF + (bb - 50) * PX)
     disc = lambda col: (lambda t: ImageDraw.Draw(t).ellipse((C-RIN, C-RIN, C+RIN, C+RIN), fill=col))
@@ -85,9 +85,7 @@ def active(h="10:28", hr=72, alt=184, bb=64, sec=20, wind=240, hdg=274, bat=78, 
     for a, col, hf in ((wind-hdg, CYAN, 9), (sec*6, MAG, 7)):
         x, y = pt(226, a); cx, sy = hf*math.cos(math.radians(a)), hf*math.sin(math.radians(a))
         poly(im, [pt(209, a), (x-cx, y-sy), (x+cx, y+sy)], col)
-    p = [(C, 13), (C+7, 19), (C+31, 19), (C+31, 47), (C-31, 47), (C-31, 19), (C-7, 19)]
-    poly(im, p, "black"); poly(im, p, W, True); text(im, C, 33, "value", W, f"{hdg:03d}°")
-    text(im, C, 72, "value", W, "WED 23 DEC"); text(im, C, 270, "time", W, h)
+    text(im, C, 58, "value", W, "WED 23 DEC"); text(im, C, 80, "label", CYAN, "WIND 240°/5"); text(im, C, 270, "time", W, h)
     d = ImageDraw.Draw(im)
     for l in ((C-150, 322, C+150, 322), (C-135, 351, C+135, 351), (C, 322, C, 380), (C-105, 380, C+105, 380)): d.line(l, fill="#606060")
     fl = [(82, 217, 337, "OAT", "-4°", W), (237, 372, 337, "UTC", "07:28", W), (104, 217, 366, "STP", "12432", GRN),
