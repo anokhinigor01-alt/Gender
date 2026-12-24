@@ -80,7 +80,7 @@ class PfdView extends WatchUi.WatchFace {
         drawAttitude(dc);
         drawHrTape(dc);
         drawAltTape(dc);
-        drawRose(dc, clock.sec);
+        drawRose(dc);
         text(dc, C, 58, _value, Graphics.COLOR_WHITE, dateString(), Graphics.TEXT_JUSTIFY_CENTER);
         text(dc, C, 80, _label, CYAN, windString(), Graphics.TEXT_JUSTIFY_CENTER);
         text(dc, C, 270, _time, Graphics.COLOR_WHITE, timeString(clock), Graphics.TEXT_JUSTIFY_CENTER);
@@ -272,9 +272,9 @@ class PfdView extends WatchUi.WatchFace {
         }
     }
 
-    // Fixed north-up card: watch faces get no live compass. The magenta marker counts seconds,
-    // the cyan bug shows where the wind blows from.
-    private function drawRose(dc as Dc, sec as Number) as Void {
+    // Fixed north-up card: watch faces get no live compass.
+    // The cyan bug shows where the wind blows from.
+    private function drawRose(dc as Dc) as Void {
         dc.setPenWidth(2);
         dc.setColor(Graphics.COLOR_WHITE, Graphics.COLOR_TRANSPARENT);
         for (var deg = 0; deg < 360; deg += 5) {
@@ -293,7 +293,6 @@ class PfdView extends WatchUi.WatchFace {
         if (wind != null) {
             marker(dc, wind, CYAN, 9);
         }
-        marker(dc, sec * 6, MAGENTA, 7);
     }
 
     private function marker(dc as Dc, deg as Number, color as Number, half as Number) as Void {
