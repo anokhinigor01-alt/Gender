@@ -1,5 +1,6 @@
 import Toybox.Activity;
 import Toybox.ActivityMonitor;
+import Toybox.Complications;
 import Toybox.Lang;
 import Toybox.Math;
 import Toybox.SensorHistory;
@@ -28,6 +29,12 @@ class PfdData {
     private var _lastMinute as Number = -1;
 
     function initialize() {
+        try {
+            Complications.subscribeToUpdates(new Complications.Id(Complications.COMPLICATION_TYPE_SUNRISE));
+            Complications.subscribeToUpdates(new Complications.Id(Complications.COMPLICATION_TYPE_SUNSET));
+        } catch (e) {
+            System.println("subscribe: " + e.getErrorMessage());
+        }
     }
 
     // Cheap values: every redraw. History, weather and sun: once a minute.
@@ -84,7 +91,7 @@ class PfdData {
         temp = null;
         windBearing = null;
         windSpeed = null;
-        sunTime = "--:--";
+        updateSun();
         var wx = Weather.getCurrentConditions();
         if (wx == null) {
             return;
@@ -101,28 +108,53 @@ class PfdData {
         if (ws != null) {
             windSpeed = Math.round(ws).toNumber();
         }
+    }
 
-        var pos = wx.observationLocationPosition;
-        if (pos != null) {
-            var now = Time.now();
-            var rise = Weather.getSunrise(pos, now);
-            var set = Weather.getSunset(pos, now);
-            var next = null;
-            if (rise != null && now.lessThan(rise)) {
-                sunLabel = "SR";
-                next = rise;
-            } else if (set != null && now.lessThan(set)) {
-                sunLabel = "SS";
-                next = set;
-            } else {
-                sunLabel = "SR";
-                next = Weather.getSunrise(pos, now.add(new Time.Duration(Gregorian.SECONDS_PER_DAY)));
-            }
-            if (next != null) {
-                var g = Gregorian.info(next, Time.FORMAT_SHORT);
-                sunTime = g.hour.format("%02d") + ":" + g.min.format("%02d");
+    // Sunrise and sunset as the watch itself reports them, in seconds since local midnight.
+    // The weather position is only a fallback: it is often missing.
+    private function updateSun() as Void {
+        var clock = System.getClockTime();
+        var now = clock.hour * 3600 + clock.min * 60 + clock.sec;
+        var rise = sunSeconds(Complications.COMPLICATION_TYPE_SUNRISE);
+        var set = sunSeconds(Complications.COMPLICATION_TYPE_SUNSET);
+        if (rise == null || set == null) {
+            var wx = Weather.getCurrentConditions();
+            var pos = wx == null ? null : wx.observationLocationPosition;
+            if (pos != null) {
+                rise = localSeconds(Weather.getSunrise(pos, Time.now()));
+                set = localSeconds(Weather.getSunset(pos, Time.now()));
             }
         }
+        var next = null;
+        if (set != null && now < set && (rise == null || now >= rise)) {
+            sunLabel = "SS";
+            next = set;
+        } else if (rise != null) {
+            sunLabel = "SR";    // after sunset: today's time, about a minute off tomorrow's
+            next = rise;
+        }
+        sunTime = next == null ? "--:--"
+            : (next / 3600).format("%02d") + ":" + (next % 3600 / 60).format("%02d");
+    }
+
+    private function sunSeconds(type as Complications.Type) as Number? {
+        try {
+            var v = Complications.getComplication(new Complications.Id(type)).value;
+            if (v instanceof Lang.Number) {
+                return v;
+            }
+        } catch (e) {
+            System.println("sun: " + e.getErrorMessage());
+        }
+        return null;
+    }
+
+    private function localSeconds(m as Time.Moment?) as Number? {
+        if (m == null) {
+            return null;
+        }
+        var g = Gregorian.info(m, Time.FORMAT_SHORT);
+        return g.hour * 3600 + g.min * 60;
     }
 
     private function lastHeartRate() as Number? {
